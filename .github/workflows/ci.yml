@@ -2543,6 +2543,6 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           fail_on_unmatched_files: true
-          tag_name: "${{ env.VERSION }}"
+          tag_name: "${{ github.ref_name }}"
           prerelease: ${{ contains(github.ref, 'rc') }}
           files: ${{ github.workspace }}/out/*
