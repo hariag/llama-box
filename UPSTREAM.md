@@ -104,6 +104,75 @@ Attention cases passed against CPU reference results. The WSL2 memory
 policy passed all eight host-side test cases. GB10 and RTX Spark runtime
 performance remains to be measured on the target devices.
 
+## Qwen4-35B-A3B
+
+The Qwen4 model support is backported from ggml-org/llama.cpp PR #33626
+(`74e7f44650e264c311e777cd894e24f9847dc050`). It adds Qwen4 model and
+tokenizer conversion support, including Qwen4Exp dense-layer handling and PLE
+metadata compatibility. CUDA vector Flash Attention also skips K/V reads for
+fully masked 32-cell groups, based on Unsloth PR #471. The behavior can be
+disabled with `GGML_CUDA_FA_VEC_SKIP_MASKED=0`; the half2 and HIP paths are
+unchanged. These changes are kept as a llama.cpp patch so the fork's ggml
+operations, 160-byte tensor names, RPC protocol, and mtmd interface remain
+intact.
+The Qwen4Exp dense FFN branch supplies the pinned `build_ffn` API's optional
+weight-scale arguments explicitly, keeping this backport compatible with the
+current llama.cpp graph interface.
+
+The CUDA 13.0 build matrix emits code for SM80, SM86, SM89, and SM120, covering
+A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. The CUDA 13.0.48
+candidate built and ran Qwen4 on host 179's two RTX 3090s. With
+`-ngl 99 -ts 0.40,0.60 -sm layer -c 2048 -np 1 -b 512 -ub 128 -fa`, three
+967/968-token prompts per setting (zero cached tokens, 128 generated tokens)
+measured:
+
+| Setting | Prompt tok/s | Generation tok/s | TTFT |
+| --- | ---: | ---: | ---: |
+| `GGML_CUDA_FA_VEC_SKIP_MASKED=0` | 3,218 | 113.93 | 300.5 ms |
+| Default, skip enabled | 3,343 | 117.52 | 289.5 ms |
+
+This short-context sample observed +3.9% prompt throughput, +3.1% generation
+throughput, and 3.6% lower TTFT. Existing services remained running during the
+test. llama.cpp reported 42/42 layers on GPU and a 10.7 GiB `CPU_Mapped` model
+buffer, so these results are not described as fully GPU-resident. A800,
+RTX 4090, L40, and RTX 5090 have build-target coverage but still need
+device-side validation.
+
+Unsloth PR #268 adds generic host-weight prefetch and MoE-cache prompt/decode
+optimizations. It remains open and is based on ggml-org/llama.cpp
+`0df40737cdbfc607aab2f21a5b75eec6d36be656`; its cache implementation was
+reworked after upstream changed the MoE cache API, and the full PR changes
+40 files. That base is not the version pinned here, and a three-way probe
+conflicted in the RPC protocol, scheduler, graph, and MoE-cache code. The PR
+is therefore recorded as reviewed but not backported; integrating it requires
+a separate ggml/llama.cpp base refresh and coordinated validation of the
+fork-specific RPC and stable-diffusion dependencies. The host-weight prefetch
+path is not part of the short-context measurements above. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
+
+Unsloth PR #303's quantized-KV MMA path remains unported. It targets
+multi-sequence decode with Q4_0/Q8_0 KV and adds generated CUDA instances that
+are absent from the pinned source. A three-way probe conflicted in
+`fattn-mma-f16.cuh`, `fattn.cu`, and `test-backend-ops.cpp`; this needs a
+separate kernel-layout port and CUDA correctness/performance validation.
+[Unsloth #303](https://github.com/unslothai/llama.cpp/pull/303)
+
+The selected Qwen4-35B-A3B `UD-Q4_K_XL` files are pinned to ModelScope
+revision `0cf55b45d14d0748b18b60b317acef3f8acf6091`; the same shard hashes
+were reported by Hugging Face revision
+`baa46a43ed24a6d0a8f058087cab2cae7f4e84cd`. Both downloaded shards match
+those hashes exactly:
+
+- `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (24,719,106,144 bytes):
+  `c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8`
+- `Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf` (11,520,258,240 bytes):
+  `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4`
+
+The pinned llama.cpp CANN backend uses
+`aclnn_softmax_cross_entropy_with_logits.h`, which is absent from the CANN
+8.1/8.2 CI toolkits. A compatibility patch detects the header at compile time
+and declines that optional operation when unavailable so graph placement can
+fall back to another backend. NVIDIA Qwen4 builds do not use this CANN path.
+
 Some historical patches in `llama-box/patches` are already applied in the
 fork; an apply warning by itself does not mean a change is missing. Check both
 the fork contents and the relevant build configuration before changing them.

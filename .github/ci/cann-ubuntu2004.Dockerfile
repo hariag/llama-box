@@ -28,6 +28,19 @@ RUN case "$CANN_ARCH" in x86_64|aarch64) ;; *) echo 'unsupported CANN_ARCH' >&2;
     && rm -rf /var/lib/apt/lists/* /tmp/toolchain-key.asc
 ENV CC=gcc-11 CXX=g++-11
 
+# Ubuntu 20.04's CMake 3.16 cannot configure the C17 checks with GCC 11.
+RUN set -eu; \
+    case "$CANN_ARCH" in \
+      x86_64) cmake_arch=x86_64; cmake_sha256=931e3c0d546ee03ca72bb147ccd9b49e3b6252f765f66bf21b9d165519940458 ;; \
+      aarch64) cmake_arch=aarch64; cmake_sha256=7909cc2128ce9442c63ce674a0bfb0e4f4ce04cef667d887e15ad5670d594ba7 ;; \
+      *) echo "unsupported CANN_ARCH: $CANN_ARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fL --retry 3 "https://github.com/Kitware/CMake/releases/download/v3.28.6/cmake-3.28.6-linux-${cmake_arch}.tar.gz" -o /tmp/cmake.tar.gz; \
+    printf '%s  %s\n' "$cmake_sha256" /tmp/cmake.tar.gz | sha256sum -c -; \
+    tar -xzf /tmp/cmake.tar.gz -C /opt; \
+    ln -s "/opt/cmake-3.28.6-linux-${cmake_arch}/bin/cmake" /usr/local/bin/cmake; \
+    rm /tmp/cmake.tar.gz
+
 # CANN toolkit runtime dependencies; numpy/protobuf/scipy are pinned to
 # versions available for Ubuntu 20.04's Python 3.8.
 RUN python3 -m pip install --no-cache-dir \

@@ -507,6 +507,8 @@ jobs:
           - arch: 'amd64'
             version: '13.0'
             distro_container_image: 'nvidia/cuda:13.0.3-devel-ubuntu22.04'
+            # Includes the requested A800 (SM80), RTX 3090 (SM86),
+            # RTX 4090/L40 (SM89), and RTX 5090 (SM120).
             # CUDA 13.0 drops offline compilation for pre-SM75 targets.
             cuda_arch: '75-real;80-real;86-real;87-real;88-real;89-real;90-real;100-real;103-real;110-real;120-real;121-real'
             install_build_deps: '1'
@@ -2541,6 +2543,6 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           fail_on_unmatched_files: true
-          tag_name: "${{ env.VERSION }}"
+          tag_name: "${{ github.ref_name }}"
           prerelease: ${{ contains(github.ref, 'rc') }}
           files: ${{ github.workspace }}/out/*
