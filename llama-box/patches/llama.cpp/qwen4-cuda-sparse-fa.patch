@@ -508,9 +508,9 @@ index aece10dc0..7e1aed56e 100644
 -    GGML_ASSERT(model.layers[il].ffn_gate_inp != nullptr);
 +    if (model.layers[il].ffn_gate_inp == nullptr) {
 +        cur = build_ffn(cur,
-+            model.layers[il].ffn_up,   NULL,
-+            model.layers[il].ffn_gate, NULL,
-+            model.layers[il].ffn_down, NULL,
++            model.layers[il].ffn_up,   NULL, NULL,
++            model.layers[il].ffn_gate, NULL, NULL,
++            model.layers[il].ffn_down, NULL, NULL,
 +            NULL,
 +            LLM_FFN_SILU, LLM_FFN_PAR, il);
 +        cb(cur, "ffn_out", il);
