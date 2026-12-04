@@ -186,26 +186,24 @@ index 6667ca400..462157920 100644
          K->ne[0], n_kv, K->ne[2], K->ne[3], nb11, nb12, nb13,
          nb21, nb22, nb23,
 diff --git a/ggml/src/ggml-cuda/fattn-vec.cuh b/ggml/src/ggml-cuda/fattn-vec.cuh
-index 02c3c327f..1650ae2e0 100644
+index 02c3c327f..e37ffd085 100644
 --- a/ggml/src/ggml-cuda/fattn-vec.cuh
 +++ b/ggml/src/ggml-cuda/fattn-vec.cuh
-@@ -278,6 +278,22 @@ static __global__ void flash_attn_ext_vec(
+@@ -278,6 +278,20 @@ static __global__ void flash_attn_ext_vec(
               // Increment pointers after each loop:
               K += gridDim.y*nthreads*nb11, V += gridDim.y*nthreads*nb21, maskh += gridDim.y*nthreads) {
  
 +        // Skip K/V reads when a warp's 32 cells are -inf for every column (exp(-inf)=0 adds nothing); a negative m1 disables this.
-+        if constexpr (!bias_indexed) {
-+            if (mask && max_bias <= 0.0f && m1 >= 0.0f) {
-+                bool live = false;
++        if (mask && max_bias <= 0.0f && m1 >= 0.0f) {
++            bool live = false;
 +#pragma unroll
-+                for (int j = 0; j < ncols; ++j) {
-+                    if (ncols == 1 || ic0 + j < int(ne01.z)) {
-+                        live = live || __half2float(maskh[j*ne11 + tid]) != -INFINITY;
-+                    }
++            for (int j = 0; j < ncols; ++j) {
++                if (ncols == 1 || ic0 + j < int(ne01.z)) {
++                    live = live || __half2float(maskh[j*ne11 + tid]) != -INFINITY;
 +                }
-+                if (!warp_reduce_any(live)) {
-+                    continue;
-+                }
++            }
++            if (!warp_reduce_any(live)) {
++                continue;
 +            }
 +        }
 +
