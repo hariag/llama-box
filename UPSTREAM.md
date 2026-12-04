@@ -133,6 +133,13 @@ fork-specific RPC and stable-diffusion dependencies. The current two-RTX-3090
 Qwen4 benchmark uses fully GPU-resident weights, so that host-offload path is
 not part of its measured configuration. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
 
+Unsloth PR #303's quantized-KV MMA path remains unported. It targets
+multi-sequence decode with Q4_0/Q8_0 KV and adds generated CUDA instances that
+are absent from the pinned source. A three-way probe conflicted in
+`fattn-mma-f16.cuh`, `fattn.cu`, and `test-backend-ops.cpp`; this needs a
+separate kernel-layout port and CUDA correctness/performance validation.
+[Unsloth #303](https://github.com/unslothai/llama.cpp/pull/303)
+
 The selected Qwen4-35B-A3B `UD-Q4_K_XL` files are pinned to Hugging Face
 revision `baa46a43ed24a6d0a8f058087cab2cae7f4e84cd`. Their SHA-256 digests are
 recorded in the benchmark report after download verification.
