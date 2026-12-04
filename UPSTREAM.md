@@ -104,6 +104,39 @@ Attention cases passed against CPU reference results. The WSL2 memory
 policy passed all eight host-side test cases. GB10 and RTX Spark runtime
 performance remains to be measured on the target devices.
 
+## Qwen4-35B-A3B
+
+The Qwen4 model support is backported from ggml-org/llama.cpp PR #33626
+(`74e7f44650e264c311e777cd894e24f9847dc050`). It adds Qwen4 model and
+tokenizer conversion support, including Qwen4Exp dense-layer handling and PLE
+metadata compatibility. CUDA vector Flash Attention also skips K/V reads for
+fully masked 32-cell groups, based on Unsloth PR #471. The behavior can be
+disabled with `GGML_CUDA_FA_VEC_SKIP_MASKED=0`; the half2 and HIP paths are
+unchanged. These changes are kept as a llama.cpp patch so the fork's ggml
+operations, 160-byte tensor names, RPC protocol, and mtmd interface remain
+intact.
+
+The CUDA 13.0 build matrix emits code for SM80, SM86, SM89, and SM120, covering
+A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. Runtime performance
+has only been measured on the available RTX 3090 system; the other named GPUs
+have build-target coverage but still need device-side benchmarks.
+
+Unsloth PR #268 adds generic host-weight prefetch and MoE-cache prompt/decode
+optimizations. It remains open and is based on ggml-org/llama.cpp
+`0df40737cdbfc607aab2f21a5b75eec6d36be656`; its cache implementation was
+reworked after upstream changed the MoE cache API, and the full PR changes
+40 files. That base is not the version pinned here, and a three-way probe
+conflicted in the RPC protocol, scheduler, graph, and MoE-cache code. The PR
+is therefore recorded as reviewed but not backported; integrating it requires
+a separate ggml/llama.cpp base refresh and coordinated validation of the
+fork-specific RPC and stable-diffusion dependencies. The current two-RTX-3090
+Qwen4 benchmark uses fully GPU-resident weights, so that host-offload path is
+not part of its measured configuration. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
+
+The selected Qwen4-35B-A3B `UD-Q4_K_XL` files are pinned to Hugging Face
+revision `baa46a43ed24a6d0a8f058087cab2cae7f4e84cd`. Their SHA-256 digests are
+recorded in the benchmark report after download verification.
+
 Some historical patches in `llama-box/patches` are already applied in the
 fork; an apply warning by itself does not mean a change is missing. Check both
 the fork contents and the relevant build configuration before changing them.
