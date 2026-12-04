@@ -120,9 +120,11 @@ weight-scale arguments explicitly, keeping this backport compatible with the
 current llama.cpp graph interface.
 
 The CUDA 13.0 build matrix emits code for SM80, SM86, SM89, and SM120, covering
-A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. Runtime performance
-has only been measured on the available RTX 3090 system; the other named GPUs
-have build-target coverage but still need device-side benchmarks.
+A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. The candidate binary
+builds on host 179's two RTX 3090s. Qwen4 inference and throughput have not yet
+been measured: existing services currently leave 3.1 GiB and 8.8 GiB free on
+the cards, which is not enough VRAM for this model. The other named GPUs have
+build-target coverage and still need device-side validation.
 
 Unsloth PR #268 adds generic host-weight prefetch and MoE-cache prompt/decode
 optimizations. It remains open and is based on ggml-org/llama.cpp
@@ -132,9 +134,8 @@ reworked after upstream changed the MoE cache API, and the full PR changes
 conflicted in the RPC protocol, scheduler, graph, and MoE-cache code. The PR
 is therefore recorded as reviewed but not backported; integrating it requires
 a separate ggml/llama.cpp base refresh and coordinated validation of the
-fork-specific RPC and stable-diffusion dependencies. The current two-RTX-3090
-Qwen4 benchmark uses fully GPU-resident weights, so that host-offload path is
-not part of its measured configuration. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
+fork-specific RPC and stable-diffusion dependencies. The host-weight prefetch
+path has not been measured with this model. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
 
 Unsloth PR #303's quantized-KV MMA path remains unported. It targets
 multi-sequence decode with Q4_0/Q8_0 KV and adds generated CUDA instances that
@@ -146,8 +147,19 @@ separate kernel-layout port and CUDA correctness/performance validation.
 The selected Qwen4-35B-A3B `UD-Q4_K_XL` files are pinned to ModelScope
 revision `0cf55b45d14d0748b18b60b317acef3f8acf6091`; the same shard hashes
 were reported by Hugging Face revision
-`baa46a43ed24a6d0a8f058087cab2cae7f4e84cd`. Local SHA-256 verification is
-recorded in the benchmark report after download completes.
+`baa46a43ed24a6d0a8f058087cab2cae7f4e84cd`. Both downloaded shards match
+those hashes exactly:
+
+- `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (24,719,106,144 bytes):
+  `c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8`
+- `Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf` (11,520,258,240 bytes):
+  `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4`
+
+The pinned llama.cpp CANN backend uses
+`aclnn_softmax_cross_entropy_with_logits.h`, which is absent from the CANN
+8.1/8.2 CI toolkits. A compatibility patch detects the header at compile time
+and declines that optional operation when unavailable so graph placement can
+fall back to another backend. NVIDIA Qwen4 builds do not use this CANN path.
 
 Some historical patches in `llama-box/patches` are already applied in the
 fork; an apply warning by itself does not mean a change is missing. Check both
