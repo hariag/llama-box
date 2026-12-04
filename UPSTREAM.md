@@ -120,11 +120,23 @@ weight-scale arguments explicitly, keeping this backport compatible with the
 current llama.cpp graph interface.
 
 The CUDA 13.0 build matrix emits code for SM80, SM86, SM89, and SM120, covering
-A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. The candidate binary
-builds on host 179's two RTX 3090s. Qwen4 inference and throughput have not yet
-been measured: existing services currently leave 3.1 GiB and 8.8 GiB free on
-the cards, which is not enough VRAM for this model. The other named GPUs have
-build-target coverage and still need device-side validation.
+A800, RTX 3090, RTX 4090/L40, and RTX 5090 respectively. The CUDA 13.0.48
+candidate built and ran Qwen4 on host 179's two RTX 3090s. With
+`-ngl 99 -ts 0.40,0.60 -sm layer -c 2048 -np 1 -b 512 -ub 128 -fa`, three
+967/968-token prompts per setting (zero cached tokens, 128 generated tokens)
+measured:
+
+| Setting | Prompt tok/s | Generation tok/s | TTFT |
+| --- | ---: | ---: | ---: |
+| `GGML_CUDA_FA_VEC_SKIP_MASKED=0` | 3,218 | 113.93 | 300.5 ms |
+| Default, skip enabled | 3,343 | 117.52 | 289.5 ms |
+
+This short-context sample observed +3.9% prompt throughput, +3.1% generation
+throughput, and 3.6% lower TTFT. Existing services remained running during the
+test. llama.cpp reported 42/42 layers on GPU and a 10.7 GiB `CPU_Mapped` model
+buffer, so these results are not described as fully GPU-resident. A800,
+RTX 4090, L40, and RTX 5090 have build-target coverage but still need
+device-side validation.
 
 Unsloth PR #268 adds generic host-weight prefetch and MoE-cache prompt/decode
 optimizations. It remains open and is based on ggml-org/llama.cpp
@@ -135,7 +147,7 @@ conflicted in the RPC protocol, scheduler, graph, and MoE-cache code. The PR
 is therefore recorded as reviewed but not backported; integrating it requires
 a separate ggml/llama.cpp base refresh and coordinated validation of the
 fork-specific RPC and stable-diffusion dependencies. The host-weight prefetch
-path has not been measured with this model. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
+path is not part of the short-context measurements above. [Unsloth #268](https://github.com/unslothai/llama.cpp/pull/268)
 
 Unsloth PR #303's quantized-KV MMA path remains unported. It targets
 multi-sequence decode with Q4_0/Q8_0 KV and adds generated CUDA instances that
